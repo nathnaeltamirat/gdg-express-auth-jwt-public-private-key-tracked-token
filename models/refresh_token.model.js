@@ -1,4 +1,4 @@
-import mongoose, { mongo } from "mongoose";
+import mongoose from "mongoose";
 
 const RefreshTokenSchema = new mongoose.Schema({
   user_id: {
@@ -20,6 +20,7 @@ const RefreshTokenSchema = new mongoose.Schema({
   },
 });
 
+// fast lookup
 RefreshTokenSchema.index({ expires_at: 1 }, {expireAfterSeconds:0});
 RefreshTokenSchema.index({user_id:1});
 const RefreshToken = mongoose.model("RefreshToken",RefreshTokenSchema);

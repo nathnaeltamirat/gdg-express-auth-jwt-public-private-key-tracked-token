@@ -19,5 +19,19 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
-  }
+  },
+  "description": "This project is an Express + MongoDB authentication API built for mentees.\r It uses:",
+  "main": "app.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lelisa21/gdg-express-auth.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/lelisa21/gdg-express-auth/issues"
+  },
+  "homepage": "https://github.com/lelisa21/gdg-express-auth#readme"
 }

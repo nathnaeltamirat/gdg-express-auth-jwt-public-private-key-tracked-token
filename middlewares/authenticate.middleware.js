@@ -11,7 +11,7 @@ export const authenticateAccessToken = async ( req, res, next) => {
       error.statusCode = 401;
       throw error;
     }
-    const decoded = jwt.verify(access_token, ACCESS_TOKEN_PUBLIC_KEY);
+    const decoded = jwt.verify(access_token, ACCESS_TOKEN_PUBLIC_KEY , {algorithms:["RS256"]});
     console.log(decoded)
     const user = await User.findById(decoded.user_id);
     if (!user) {
@@ -19,8 +19,6 @@ export const authenticateAccessToken = async ( req, res, next) => {
       error.statusCode = 401;
       throw error;
     }
-
-    
     req.user = user;
     next()
   } catch (err) {

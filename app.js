@@ -18,7 +18,8 @@ app.use((req, res, next) => {
 app.use("/api/v1/auth",authRouter)
 app.use("/api/v1/users",userRouter)
 app.use(errorMiddleware)
-app.listen(5500,()=>{
+
+app.listen(PORT,()=>{
     connectToDatabase();
-    console.log(`Server is listening on port ${PORT}`)
+    console.log(`Server is listening on port http://localhost:${PORT}`)
 })

@@ -14,7 +14,7 @@ export const signUp = async (req, res, next) => {
   try {
     const { full_name, email, password } = req.body;
     if (!full_name || !email || !password) {
-      const error = new Error("ful_name,email,password required");
+      const error = new Error("full_name,email,password required");
       error.statusCode = 400;
       throw error;
     }
@@ -56,13 +56,13 @@ export const signUp = async (req, res, next) => {
       maxAge: 60000 * 15,
       sameSite: "lax",
       httpOnly: true,
-      secure: false,
+      secure: process.env.development.local.NODE_ENV === "production",
     });
     res.cookie("refresh_token", refresh_token, {
       maxAge: 60000 * 60 * 24 * 7,
       sameSite: "lax",
       httpOnly: true,
-      secure: false,
+      secure: process.env.development.local.NODE_ENV === "production",
     });
     const hashed_refresh_token = crypto
       .createHash("sha256")
@@ -105,14 +105,29 @@ export const signIn = async (req, res, next) => {
       error.statusCode = 404;
       throw error;
     }
+   
+    if(user.isLocked()){
+        const error  = new Error("Account Locked. Try Again Later.")
+        error.statusCode = 403;
+        throw error;
+    }
 
     const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
+        user.loginAttempts += 1
+        if(user.loginAttempts >= 5){
+            user.lockUntil = Date.now() + 10*60*1000
+        }
+        await user.save()
+
       const error = new Error("Invalid credential");
       error.statusCode = 401;
       throw error;
     }
 
+     user.loginAttempts  = 0
+     user.lockUntil = null
+     user.save()
     const access_token = jwt.sign(
       { user_id: user._id },
       ACCESS_TOKEN_PRIVATE_KEY,
@@ -133,13 +148,13 @@ export const signIn = async (req, res, next) => {
       maxAge: 60000 * 15,
       sameSite: "lax",
       httpOnly: true,
-      secure: false,
+      secure: process.env.development.local.NODE_ENV === "production",
     });
     res.cookie("refresh_token", refresh_token, {
       maxAge: 60000 * 60 * 24 * 7,
       sameSite: "lax",
       httpOnly: true,
-      secure: false,
+      secure: process.env.development.local.NODE_ENV === "production",
     });
     let expires_at = new Date();
     expires_at.setDate(expires_at.getDate() + 90);
@@ -188,8 +203,8 @@ export const refreshToken = async (req, res, next) => {
     res.cookie("access_token",access_token,{
       maxAge:60000 * 15,
       httpOnly:true,
-      secure:false,
-      sameSite:"lax"
+      sameSite:"lax",
+      secure:process.env.development.local.NODE_ENV === "production"
     })
     res.status(201).json({success:true,data:{
       access_token
@@ -198,3 +213,36 @@ export const refreshToken = async (req, res, next) => {
     next(err);
   }
 };
+
+
+export const logout = async(req,res, next) => {
+    try {
+  const refresh_token  = req.cookies.refresh_token;
+    if(!refresh_token ) { 
+        const error = new Error("Already logged out");
+        error.statusCode = 204
+        throw error;
+    }
+
+    const hashed_refresh_token = crypto.createHash("sha256").update(refresh_token).digest("hex")
+
+    await RefreshToken.deleteOne({
+        refresh_token:hashed_refresh_token
+    })
+
+    res.clearCookie("access_token");
+    res.clearCookie("refresh_token" , {
+        httpOnly:true,
+        sameSite:"lax",
+        secure:process.env.development.local.NODE_ENV === "production"
+    });
+     res.status(200).json({
+        success:true,
+        message:"Logged out successfully"
+     })
+            
+    } catch (error) {
+        next(error)
+    }
+}
+ 
