@@ -198,3 +198,25 @@ export const refreshToken = async (req, res, next) => {
     next(err);
   }
 };
+export const logOut = async (req, res, next)=>{
+try {
+  const refresh_token = req.cookies?.refresh_token
+  if(!refresh_token){
+    const error = new Error("Refresh token missing")
+    error.statusCode = 401
+    throw error
+  }
+ const hashed_refresh_token = crypto.createHash("sha256").update(refresh_token).digest('hex')
+ const db_refresh_token = await RefreshToken.findOne({refresh_token: hashed_refresh_token})
+ if(!db_refresh_token){
+  const error = new Error("Unauthorized")
+  error.statusCode = 401
+  throw error;
+ }
+ await RefreshToken.findOneAndDelete({refresh_token: hashed_refresh_token})
+res.clearCookie("refresh_token",{httpOnly:true, secure: false})
+res.status(200).json({success: true, message:"you have been logged out."})
+} catch (err) {
+  next(err)
+}
+}
