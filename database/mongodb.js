@@ -1,13 +1,19 @@
-import mongoose, { mongo } from "mongoose"
-import { DB_URI } from "../config/env.js"
+import mongoose from "mongoose"; 
+import { MONGODB_URI } from "../config/env.js";
 
-const connectToDatabase = async()=>{
-    try{
-        await mongoose.connect(DB_URI);
-        console.log("Database connected successfully")
-    }catch(err){
-        console.log(`Not connected to the databse ${err}`)
+const connectToDatabase = async () => {
+  try {
+    if (!MONGODB_URI) {   // ✅ use the correct variable
+      throw new Error("MONGODB_URI is not defined in environment");
     }
-}
 
-export default connectToDatabase
+    await mongoose.connect(MONGODB_URI);
+    console.log("MongoDB connected");
+
+  } catch (error) {
+    console.error("Failed to connect to database:", error);
+    process.exit(1);
+  }
+};
+
+export default connectToDatabase;
