@@ -198,3 +198,25 @@ export const refreshToken = async (req, res, next) => {
     next(err);
   }
 };
+
+export const logout = async (req, res) => {
+  try {
+    const refreshToken = req.cookies.refreshToken;
+
+    if (!refreshToken) {
+      return res.status(204).json({ message: "No refresh token found" });
+    }
+
+    // delete refresh token from database
+    await RefreshToken.deleteOne({ token: refreshToken });
+
+    // clear cookies
+    res.clearCookie("accessToken");
+    res.clearCookie("refreshToken");
+
+    res.status(200).json({ message: "Logged out successfully" });
+
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
