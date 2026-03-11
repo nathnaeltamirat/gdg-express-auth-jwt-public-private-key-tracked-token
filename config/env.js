@@ -2,6 +2,9 @@ import { config } from 'dotenv';
 config({ path: `.env.${process.env.NODE_ENV || 'development'}.local` });
 
 
+import fs from 'fs';
+import path from 'path';
+
 export const {
   PORT,
   NODE_ENV,
@@ -14,8 +17,8 @@ export const {
   REFRESH_TOKEN_PRIVATE_KEY,
 } = {
   ...process.env,
-  ACCESS_TOKEN_PUBLIC_KEY: process.env.ACCESS_TOKEN_PUBLIC_KEY?.replace(/\\n/g, '\n'),
-  ACCESS_TOKEN_PRIVATE_KEY: process.env.ACCESS_TOKEN_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-  REFRESH_TOKEN_PUBLIC_KEY: process.env.REFRESH_TOKEN_PUBLIC_KEY?.replace(/\\n/g, '\n'),
-  REFRESH_TOKEN_PRIVATE_KEY: process.env.REFRESH_TOKEN_PRIVATE_KEY?.replace(/\\n/g, '\n'),
+  ACCESS_TOKEN_PUBLIC_KEY: fs.readFileSync(path.resolve('access_public.key'), 'utf8'),
+  ACCESS_TOKEN_PRIVATE_KEY: fs.readFileSync(path.resolve('access_private.key'), 'utf8'),
+  REFRESH_TOKEN_PUBLIC_KEY: fs.readFileSync(path.resolve('refresh_public.key'), 'utf8'),
+  REFRESH_TOKEN_PRIVATE_KEY: fs.readFileSync(path.resolve('refresh_private.key'), 'utf8'),
 };
