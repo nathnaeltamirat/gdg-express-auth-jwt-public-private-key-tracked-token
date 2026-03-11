@@ -1,5 +1,19 @@
 import { config } from 'dotenv';
-config({ path: `.env.${process.env.NODE_ENV || 'development'}.local` });
+
+const nodeEnv = process.env.NODE_ENV || 'development';
+const envFileCandidates = [
+  `.env.${nodeEnv}.local`,
+  `.env.${nodeEnv}`,
+  '.env.local',
+  '.env',
+];
+
+for (const envPath of envFileCandidates) {
+  const result = config({ path: envPath });
+  if (!result.error) {
+    break;
+  }
+}
 
 
 export const {
