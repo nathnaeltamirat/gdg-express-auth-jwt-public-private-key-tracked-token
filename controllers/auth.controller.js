@@ -10,6 +10,7 @@ import {
   REFRESH_TOKEN_PUBLIC_KEY,
 } from "../config/env.js";
 import RefreshToken from "../models/refresh_token.model.js";
+import FailedLogin from "../models/failed_login.model.js";
 export const signUp = async (req, res, next) => {
   try {
     const { full_name, email, password } = req.body;
@@ -99,6 +100,22 @@ export const signIn = async (req, res, next) => {
       error.statusCode = 400;
       throw error;
     }
+
+    // Check for failed login attempts
+    const failedLogin = await FailedLogin.findOne({ email });
+    if (failedLogin) {
+      // Check if user is locked
+      if (failedLogin.locked_until && failedLogin.locked_until > new Date()) {
+        const error = new Error("Account is locked. Please try again later.");
+        error.statusCode = 423; // Locked
+        throw error;
+      }
+      // Reset if lock period has expired
+      if (failedLogin.locked_until && failedLogin.locked_until <= new Date()) {
+        await FailedLogin.deleteOne({ email });
+      }
+    }
+
     const user = await User.findOne({ email });
     if (!user) {
       const error = new Error("User not found");
@@ -108,9 +125,42 @@ export const signIn = async (req, res, next) => {
 
     const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
+      // Track failed login attempt
+      const existingAttempt = await FailedLogin.findOne({ email });
+      if (existingAttempt) {
+        const newAttempts = existingAttempt.attempts + 1;
+        if (newAttempts >= 5) {
+          // Lock the account for 10 minutes
+          const lockedUntil = new Date();
+          lockedUntil.setMinutes(lockedUntil.getMinutes() + 10);
+          await FailedLogin.updateOne(
+            { email },
+            { attempts: newAttempts, locked_until: lockedUntil }
+          );
+          const error = new Error("Too many failed attempts. Account locked for 10 minutes.");
+          error.statusCode = 423;
+          throw error;
+        } else {
+          await FailedLogin.updateOne(
+            { email },
+            { attempts: newAttempts }
+          );
+        }
+      } else {
+        await FailedLogin.create({
+          email,
+          attempts: 1,
+          locked_until: null,
+        });
+      }
       const error = new Error("Invalid credential");
       error.statusCode = 401;
       throw error;
+    }
+
+    // Clear failed login attempts on successful login
+    if (failedLogin) {
+      await FailedLogin.deleteOne({ email });
     }
 
     const access_token = jwt.sign(
@@ -194,6 +244,39 @@ export const refreshToken = async (req, res, next) => {
     res.status(201).json({success:true,data:{
       access_token
     }})
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const logout = async (req, res, next) => {
+  try {
+    const refresh_token = req.cookies?.refresh_token;
+
+    if (refresh_token) {
+      const hashed_refresh_token = crypto
+        .createHash("sha256")
+        .update(refresh_token)
+        .digest("hex");
+
+      await RefreshToken.deleteOne({ refresh_token: hashed_refresh_token });
+    }
+
+    res.clearCookie("access_token", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: false,
+    });
+    res.clearCookie("refresh_token", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: false,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Logged out successfully",
+    });
   } catch (err) {
     next(err);
   }
