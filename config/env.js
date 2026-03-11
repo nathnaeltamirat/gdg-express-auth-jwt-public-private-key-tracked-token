@@ -3,7 +3,7 @@ config({ path: `.env.${process.env.NODE_ENV || 'development'}.local` });
 
 
 export const {
-  PORT,
+  PORT=5000,
   NODE_ENV,
   DB_URI,
   ACCESS_TOKEN_EXPIRE_DATE,

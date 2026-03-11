@@ -6,6 +6,8 @@ import authRouter from "./routes/auth.routes.js"
 import userRouter from "./routes/user.routes.js"
 import cookieParser from "cookie-parser"
 
+
+
 const app = express()
 app.use(express.json())
 app.use(express.urlencoded({extended:false}))
@@ -16,7 +18,7 @@ app.use((req, res, next) => {
 });
 
 app.use("/api/v1/auth",authRouter)
-app.use("/api/v1/users",userRouter)
+app.use("/api/users",userRouter)
 app.use(errorMiddleware)
 app.listen(5500,()=>{
     connectToDatabase();
