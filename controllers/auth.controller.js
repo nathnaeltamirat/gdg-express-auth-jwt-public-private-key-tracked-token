@@ -72,7 +72,7 @@ export const signUp = async (req, res, next) => {
     expires_at.setDate(expires_at.getDate() + 90);
     await RefreshToken.create({
       user_id: newUser._id,
-      refresh_token:hashed_refresh_token,
+      refresh_token: hashed_refresh_token,
       expires_at,
     });
     const newUserObj = newUser.toObject();
@@ -82,7 +82,7 @@ export const signUp = async (req, res, next) => {
       data: {
         user: newUserObj,
         access_token,
-        refresh_token
+        refresh_token,
       },
     });
   } catch (err) {
@@ -105,14 +105,26 @@ export const signIn = async (req, res, next) => {
       error.statusCode = 404;
       throw error;
     }
+    if (user.lockUntil && user.lockUntil > Date.now()) {
+      const error = new Error("Account locked. Try again later.");
+      error.statusCode = 403;
+      throw error;
+    }
 
     const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
+      user.failedAttempts += 1;
+      if (user.failedAttempts >= 5) {
+        user.lockUntil = Date.now() + 2 * 60 * 1000;
+      }
+      await user.save();
       const error = new Error("Invalid credential");
       error.statusCode = 401;
       throw error;
     }
-
+    user.failedAttempts = 0;
+    user.lockUntil = null;
+    await user.save();
     const access_token = jwt.sign(
       { user_id: user._id },
       ACCESS_TOKEN_PRIVATE_KEY,
@@ -143,18 +155,21 @@ export const signIn = async (req, res, next) => {
     });
     let expires_at = new Date();
     expires_at.setDate(expires_at.getDate() + 90);
-    const hashed_refresh_token = crypto.createHash("sha256").update(refresh_token).digest("hex")
+    const hashed_refresh_token = crypto
+      .createHash("sha256")
+      .update(refresh_token)
+      .digest("hex");
     await RefreshToken.create({
       user_id: user._id,
-      refresh_token:hashed_refresh_token,
+      refresh_token: hashed_refresh_token,
       expires_at,
     });
     const userObject = user.toObject();
-    delete userObject.password
+    delete userObject.password;
     res.status(200).json({
-      sucess: true,
+      success: true,
       data: {
-        user:userObject,
+        user: userObject,
         access_token,
         refresh_token,
       },
@@ -167,33 +182,45 @@ export const signIn = async (req, res, next) => {
 export const refreshToken = async (req, res, next) => {
   try {
     const refresh_token = req.cookies?.refresh_token;
-    if(!refresh_token){
+    if (!refresh_token) {
       const error = new Error("Refresh token missing");
       error.statusCode = 401;
-      throw error
-    }
-    
-    const hashed_refresh_token = crypto.createHash("sha256").update(refresh_token).digest("hex");
-    const db_refresh_token = await RefreshToken.findOne({refresh_token:hashed_refresh_token});
-    if(!db_refresh_token){
-      const error = new Error("Unauthorized");
-      error.statusCode = 401
       throw error;
     }
-    const decoded = jwt.verify(refresh_token,REFRESH_TOKEN_PUBLIC_KEY);
-    const access_token = jwt.sign({user_id:decoded.user_id},ACCESS_TOKEN_PRIVATE_KEY,{
-      expiresIn:ACCESS_TOKEN_EXPIRE_DATE,
-      algorithm:"RS256"
-    })
-    res.cookie("access_token",access_token,{
-      maxAge:60000 * 15,
-      httpOnly:true,
-      secure:false,
-      sameSite:"lax"
-    })
-    res.status(201).json({success:true,data:{
-      access_token
-    }})
+
+    const hashed_refresh_token = crypto
+      .createHash("sha256")
+      .update(refresh_token)
+      .digest("hex");
+    const db_refresh_token = await RefreshToken.findOne({
+      refresh_token: hashed_refresh_token,
+    });
+    if (!db_refresh_token) {
+      const error = new Error("Unauthorized");
+      error.statusCode = 401;
+      throw error;
+    }
+    const decoded = jwt.verify(refresh_token, REFRESH_TOKEN_PUBLIC_KEY);
+    const access_token = jwt.sign(
+      { user_id: decoded.user_id },
+      ACCESS_TOKEN_PRIVATE_KEY,
+      {
+        expiresIn: ACCESS_TOKEN_EXPIRE_DATE,
+        algorithm: "RS256",
+      },
+    );
+    res.cookie("access_token", access_token, {
+      maxAge: 60000 * 15,
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+    });
+    res.status(201).json({
+      success: true,
+      data: {
+        access_token,
+      },
+    });
   } catch (err) {
     next(err);
   }
