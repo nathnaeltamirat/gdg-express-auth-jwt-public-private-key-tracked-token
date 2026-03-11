@@ -198,3 +198,33 @@ export const refreshToken = async (req, res, next) => {
     next(err);
   }
 };
+
+export const logout = async (req, res, next) => {
+  try {
+
+    const refresh_token = req.cookies?.refresh_token;
+
+    if (refresh_token) {
+
+      const hashed_refresh_token = crypto
+        .createHash("sha256")
+        .update(refresh_token)
+        .digest("hex");
+
+      await RefreshToken.deleteOne({
+        refresh_token: hashed_refresh_token
+      });
+    }
+
+    res.clearCookie("access_token");
+    res.clearCookie("refresh_token");
+
+    res.status(200).json({
+      success: true,
+      message: "Logged out successfully"
+    });
+
+  } catch (err) {
+    next(err);
+  }
+};
