@@ -72,7 +72,7 @@ export const signUp = async (req, res, next) => {
     expires_at.setDate(expires_at.getDate() + 90);
     await RefreshToken.create({
       user_id: newUser._id,
-      refresh_token:hashed_refresh_token,
+      refresh_token: hashed_refresh_token,
       expires_at,
     });
     const newUserObj = newUser.toObject();
@@ -146,7 +146,7 @@ export const signIn = async (req, res, next) => {
     const hashed_refresh_token = crypto.createHash("sha256").update(refresh_token).digest("hex")
     await RefreshToken.create({
       user_id: user._id,
-      refresh_token:hashed_refresh_token,
+      refresh_token: hashed_refresh_token,
       expires_at,
     });
     const userObject = user.toObject();
@@ -154,7 +154,7 @@ export const signIn = async (req, res, next) => {
     res.status(200).json({
       sucess: true,
       data: {
-        user:userObject,
+        user: userObject,
         access_token,
         refresh_token,
       },
@@ -167,33 +167,67 @@ export const signIn = async (req, res, next) => {
 export const refreshToken = async (req, res, next) => {
   try {
     const refresh_token = req.cookies?.refresh_token;
-    if(!refresh_token){
+    if (!refresh_token) {
       const error = new Error("Refresh token missing");
       error.statusCode = 401;
       throw error
     }
-    
+
     const hashed_refresh_token = crypto.createHash("sha256").update(refresh_token).digest("hex");
-    const db_refresh_token = await RefreshToken.findOne({refresh_token:hashed_refresh_token});
-    if(!db_refresh_token){
+    const db_refresh_token = await RefreshToken.findOne({ refresh_token: hashed_refresh_token });
+    if (!db_refresh_token) {
       const error = new Error("Unauthorized");
       error.statusCode = 401
       throw error;
     }
-    const decoded = jwt.verify(refresh_token,REFRESH_TOKEN_PUBLIC_KEY);
-    const access_token = jwt.sign({user_id:decoded.user_id},ACCESS_TOKEN_PRIVATE_KEY,{
-      expiresIn:ACCESS_TOKEN_EXPIRE_DATE,
-      algorithm:"RS256"
+    const decoded = jwt.verify(refresh_token, REFRESH_TOKEN_PUBLIC_KEY);
+    const access_token = jwt.sign({ user_id: decoded.user_id }, ACCESS_TOKEN_PRIVATE_KEY, {
+      expiresIn: ACCESS_TOKEN_EXPIRE_DATE,
+      algorithm: "RS256"
     })
-    res.cookie("access_token",access_token,{
-      maxAge:60000 * 15,
-      httpOnly:true,
-      secure:false,
-      sameSite:"lax"
+    res.cookie("access_token", access_token, {
+      maxAge: 60000 * 15,
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax"
     })
-    res.status(201).json({success:true,data:{
-      access_token
-    }})
+    res.status(201).json({
+      success: true, data: {
+        access_token
+      }
+    })
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const logout = async (req, res, next) => {
+  try {
+    const refresh_token = req.cookies?.refresh_token;
+
+    if (refresh_token) {
+      const hashed_refresh_token = crypto
+        .createHash("sha256")
+        .update(refresh_token)
+        .digest("hex");
+      await RefreshToken.deleteOne({ refresh_token: hashed_refresh_token });
+    }
+
+    res.clearCookie("access_token", {
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+    });
+    res.clearCookie("refresh_token", {
+      httpOnly: true,
+      secure: false,
+      sameSite: "lax",
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "Logged out successfully",
+    });
   } catch (err) {
     next(err);
   }

@@ -109,6 +109,7 @@ Base URL: `http://localhost:5500/api/v1`
 - `POST /auth/sign-up`
 - `POST /auth/sign-in`
 - `POST /auth/refresh-token`
+- `POST /auth/logout`
 
 ### User Routes
 
