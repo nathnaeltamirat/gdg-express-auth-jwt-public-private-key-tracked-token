@@ -19,6 +19,14 @@ const userSchema = new mongoose.Schema({
     required: [true, "Password is required"],
     minLength:[8,"Password is not strong"]
   },
+  failed_login_attempts: {
+    type: Number,
+    default: 0,
+  },
+  lock_until: {
+    type: Date,
+    default: null,
+  },
 });
 
 

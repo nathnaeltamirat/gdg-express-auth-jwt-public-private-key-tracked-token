@@ -10,6 +10,7 @@ import {
   REFRESH_TOKEN_PUBLIC_KEY,
 } from "../config/env.js";
 import RefreshToken from "../models/refresh_token.model.js";
+
 export const signUp = async (req, res, next) => {
   try {
     const { full_name, email, password } = req.body;
@@ -106,11 +107,30 @@ export const signIn = async (req, res, next) => {
       throw error;
     }
 
+    if (user.lock_until && user.lock_until > Date.now()) {
+      const remainingMinutes = Math.ceil((user.lock_until - Date.now()) / 60000);
+      const error = new Error(`Account is temporarily locked. Try again in ${remainingMinutes} minutes.`);
+      error.statusCode = 403;
+      throw error;
+    }
+
     const validPassword = await bcrypt.compare(password, user.password);
     if (!validPassword) {
+      user.failed_login_attempts += 1;
+      if (user.failed_login_attempts >= 5) {
+        user.lock_until = new Date(Date.now() + 10 * 60 * 1000);
+      }
+      await user.save();
+
       const error = new Error("Invalid credential");
       error.statusCode = 401;
       throw error;
+    }
+
+    if (user.failed_login_attempts > 0 || user.lock_until) {
+      user.failed_login_attempts = 0;
+      user.lock_until = null;
+      await user.save();
     }
 
     const access_token = jwt.sign(
