@@ -1,13 +1,12 @@
 import { config } from 'dotenv';
-config({ path: `.env.${process.env.NODE_ENV || 'development'}.local` });
-
+config();
 
 export const {
-  PORT,
+  PORT = 3000,
   NODE_ENV,
-  DB_URI,
-  ACCESS_TOKEN_EXPIRE_DATE,
-  REFRESH_TOKEN_EXPIRE_DATE,
+  DB_URI= "mongodb+srv://josephhassen41_db_user:Trialuser123@users.726gqih.mongodb.net/",
+  ACCESS_TOKEN_EXPIRE_DATE = "15m",
+  REFRESH_TOKEN_EXPIRE_DATE = "7d",
   ACCESS_TOKEN_PUBLIC_KEY,
   ACCESS_TOKEN_PRIVATE_KEY,
   REFRESH_TOKEN_PUBLIC_KEY,

@@ -10,11 +10,12 @@ import {
   REFRESH_TOKEN_PUBLIC_KEY,
 } from "../config/env.js";
 import RefreshToken from "../models/refresh_token.model.js";
+
 export const signUp = async (req, res, next) => {
   try {
     const { full_name, email, password } = req.body;
     if (!full_name || !email || !password) {
-      const error = new Error("ful_name,email,password required");
+      const error = new Error("full_name,email,password required");
       error.statusCode = 400;
       throw error;
     }
@@ -198,3 +199,22 @@ export const refreshToken = async (req, res, next) => {
     next(err);
   }
 };
+
+export const signOut = async (req, res, next) => {
+  try {
+    const refresh_token = req.cookies?.req_token
+    if (refresh_token) {
+      const hashed_refresh_token = crypto.createHash("sha256").update(refresh_token).digest('hex')
+      await RefreshToken.deleteOne({refresh_token: hashed_refresh_token})
+    }
+    res.clearCookie('access_token')
+    res.clearCookie('refresh_token')
+
+    res.status(200).json({
+      success: true,
+      message: "Signed out successfully"
+    })
+  }catch(err){
+    next(err)
+  }
+}
